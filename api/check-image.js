@@ -45,6 +45,7 @@ function c2paReasons(c2) {
   }
   if (c2.state === 'invalid') {
     r.push('Content Credentials are present but do not check out: the file was changed after it was signed, or the signature is broken');
+    if (c2.ai_generated || c2.ai_edited) r.push(`Those credentials${c2.signer ? ' (from ' + c2.signer + ')' : ''} also say AI was used to ${c2.ai_generated ? 'make' : 'edit'} the image`);
     return r;
   }
   const trust = c2.state === 'trusted' ? 'valid, from a signer on the official C2PA trust list' : 'intact, but the signer is not on the C2PA trust list';
