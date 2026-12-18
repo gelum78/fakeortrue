@@ -55,6 +55,12 @@
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "owner": "fakeortrues-team",
+    "extra": {
+      "eas": {
+        "projectId": "8933334e-2b5c-4d8b-945b-797c2ceacf8e"
+      }
     }
   }
 }
