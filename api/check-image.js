@@ -2,6 +2,8 @@
 // Body (JSON): { "image": "<base64 or data URL>" }   (max ~3.3 MB of image data)
 // Returns: { verdict: "fake"|"unclear"|"true", confidence: 0-100, ai_score: 0-1, reasons: [...], signals: {...} }
 
+const { readC2pa } = require('./_c2pa');
+
 const MAX_BYTES = 3.3 * 1024 * 1024; // keeps the JSON body under Vercel's 4.5 MB limit
 const hits = new Map(); // best-effort per-instance rate limit
 
@@ -31,24 +33,56 @@ function metadataSignals(buf) {
   };
 }
 
-function buildVerdict(score, sig) {
+function c2paReasons(c2) {
+  const r = [];
+  if (!c2 || c2.available === false) return null; // fall back to the metadata hint
+  if (!c2.present) { r.push('No Content Credentials (C2PA) origin data in the file'); return r; }
+  const who = c2.signer ? ` signed by ${c2.signer}` : '';
+  const tool = c2.tool ? ` (${c2.tool})` : '';
+  if (c2.state === 'invalid') {
+    r.push('Content Credentials are present but do not check out: the file was changed after it was signed, or the signature is broken');
+    return r;
+  }
+  const trust = c2.state === 'trusted' ? 'valid, from a signer on the official C2PA trust list' : 'intact, but the signer is not on the C2PA trust list';
+  if (c2.ai_generated) r.push(`Content Credentials${who} say this image was made with AI${tool}. Signature ${trust}`);
+  else if (c2.ai_edited) r.push(`Content Credentials${who} say this image was edited with AI${tool}. Signature ${trust}`);
+  else if (c2.camera_capture) r.push(`Content Credentials${who} say this photo was taken with a camera${tool}. Signature ${trust}`);
+  else r.push(`Content Credentials${who} found${tool}. Signature ${trust}`);
+  return r;
+}
+
+function buildVerdict(score, sig, c2) {
   const reasons = [];
   let verdict;
   if (score >= 0.8) verdict = 'fake';
   else if (score <= 0.2) verdict = 'true';
   else verdict = 'unclear';
 
+  const ok = c2 && c2.present && c2.state !== 'invalid';
+  // A signed declaration from the tool itself outweighs the statistical detector.
+  if (ok && (c2.ai_generated || c2.ai_edited)) verdict = 'fake';
+  else if (ok && c2.state === 'trusted' && c2.camera_capture && score < 0.8) verdict = 'true';
+  const broken = c2 && c2.present && c2.state === 'invalid';
+  if (broken && verdict === 'true') verdict = 'unclear'; // changed after signing: don't vouch for it
+
   const pct = Math.round(score * 100);
-  if (verdict === 'fake') reasons.push(`Strong signs of an AI image generator (${pct}% likelihood)`);
-  else if (verdict === 'true') reasons.push(`No signs of AI generation found (${pct}% likelihood)`);
+  if (score >= 0.8) reasons.push(`Strong signs of an AI image generator (${pct}% likelihood)`);
+  else if (score <= 0.2) reasons.push(`No signs of AI generation found (${pct}% likelihood)`);
   else reasons.push(`Mixed signals (${pct}% likelihood of AI generation). Not enough to decide`);
 
+  const cr = c2paReasons(c2);
+  if (cr) { if (ok && (c2.ai_generated || c2.ai_edited || c2.camera_capture)) reasons.unshift(...cr); else reasons.push(...cr); }
   if (sig.ai_tool_tag) reasons.push('The file metadata mentions an AI image tool');
-  if (sig.c2pa_present) reasons.push('Content Credentials (C2PA) data found in the file. Signature not verified yet');
-  else reasons.push('No Content Credentials (C2PA) origin data in the file');
+  if (!cr) {
+    if (sig.c2pa_present) reasons.push('Content Credentials (C2PA) data found in the file. Signature could not be checked');
+    else reasons.push('No Content Credentials (C2PA) origin data in the file');
+  }
   if (!sig.exif_present) reasons.push('No camera data (EXIF). Common for AI images, but also for photos re-saved by apps');
 
-  const confidence = Math.round(Math.max(score, 1 - score) * 100);
+  let confidence = Math.round(Math.max(score, 1 - score) * 100);
+  if (ok && c2.state === 'trusted' && (c2.ai_generated || c2.ai_edited || c2.camera_capture)) confidence = Math.max(confidence, 95);
+  else if (ok && (c2.ai_generated || c2.ai_edited)) confidence = Math.max(confidence, 85);
+  if (broken) confidence = Math.min(confidence, 60);
   return { verdict, confidence, reasons };
 }
 
@@ -77,6 +111,7 @@ async function handler(req, res) {
   if (!kind) return res.status(415).json({ error: 'unsupported_type' });
 
   const signals = metadataSignals(buf);
+  const c2paP = readC2pa(buf, kind.type).catch(() => ({ available: false }));
 
   let score;
   try {
@@ -95,8 +130,12 @@ async function handler(req, res) {
     return res.status(502).json({ error: 'detector_unreachable' });
   }
 
-  const v = buildVerdict(score, signals);
-  return res.status(200).json({ ...v, ai_score: Math.round(score * 1000) / 1000, signals });
+  const c2pa = await c2paP;
+  const v = buildVerdict(score, signals, c2pa);
+  if (c2pa.available) signals.c2pa_present = !!c2pa.present;
+  const { error, ...c2paPublic } = c2pa;
+  if (error && process.env.VERCEL_ENV !== 'production') c2paPublic.debug = error;
+  return res.status(200).json({ ...v, ai_score: Math.round(score * 1000) / 1000, signals, c2pa: c2paPublic });
 }
 
 module.exports = handler;

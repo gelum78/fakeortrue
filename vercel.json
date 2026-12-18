@@ -44,6 +44,10 @@
   "functions": {
     "api/analyze-claim.js": {
       "maxDuration": 60
+    },
+    "api/check-image.js": {
+      "maxDuration": 30,
+      "includeFiles": "{api/_trust/**,node_modules/@contentauth/c2pa-node/dist/index.node}"
     }
   }
 }
