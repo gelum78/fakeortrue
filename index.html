@@ -9,8 +9,12 @@
 <meta property="og:description" content="Is that photo AI-made? Is that story true? Check it in seconds.">
 <meta property="og:url" content="https://fakeortrue.app">
 <meta property="og:type" content="website">
-<meta name="theme-color" content="#FAF7F2">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#FAF7F2">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Fake or True">
 <style>
 :root{--ink:#FAF7F2;--panel:#FFFFFF;--soft:#F3EEE6;--line:#E7DFD3;--text:#1F1A16;--muted:#6B6158;--fake:#E4500E;--true:#2558E8;--dur:4s}
 *{box-sizing:border-box}
@@ -215,5 +219,6 @@ footer .row{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
   });
 })();
 </script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){})})}</script>
 </body>
 </html>

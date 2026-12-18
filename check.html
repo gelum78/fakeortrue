@@ -6,6 +6,11 @@
 <title>Check a photo or news story — Fake or True</title>
 <meta name="description" content="Check if a photo is AI-made or a news claim has been fact-checked. Free, in seconds.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#FAF7F2">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Fake or True">
 <style>
 :root{--ink:#FAF7F2;--panel:#FFFFFF;--soft:#F3EEE6;--line:#E7DFD3;--text:#1F1A16;--muted:#6B6158;--fake:#E4500E;--true:#2558E8}
 *{box-sizing:border-box}
@@ -286,6 +291,25 @@ footer{padding:40px 0 48px;color:var(--muted);font-size:14px}
     if(navigator.clipboard){navigator.clipboard.writeText(t).then(function(){msg.textContent='Copied.';msg.style.color='#1E47C2'});}
   };
   window.__makeCard=makeCard;
+
+  // ---------- content shared into the app from another app (Android share sheet) ----------
+  if('serviceWorker' in navigator){
+    navigator.serviceWorker.register('/sw.js').catch(function(){});
+  }
+  if(/[?&]shared=1/.test(location.search)&&window.caches){
+    caches.open('fot-shared').then(function(c){
+      return Promise.all([c.match('/__shared_image'),c.match('/__shared_text')]).then(function(r){
+        var done=[];
+        if(r[0]){done.push(r[0].blob().then(function(b){
+          setFile(new File([b],'shared.'+((b.type||'image/jpeg').split('/')[1]||'jpg'),{type:b.type||'image/jpeg'}));
+        }));}
+        if(r[1]){done.push(r[1].text().then(function(t){
+          if(!r[0]){tab('news');$('claim').value=t.slice(0,1000);}
+        }));}
+        return Promise.all(done).then(function(){return Promise.all([c.delete('/__shared_image'),c.delete('/__shared_text')]);});
+      });
+    }).then(function(){history.replaceState(null,'','/check');}).catch(function(){});
+  }
 
   $('go-photo').onclick=function(){
     if(!file)return;

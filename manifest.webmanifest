@@ -1,0 +1,27 @@
+{
+  "name": "Fake or True",
+  "short_name": "Fake or True",
+  "description": "Check if a photo or news story is fake or true. Check before you share.",
+  "id": "/check",
+  "start_url": "/check?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FAF7F2",
+  "theme_color": "#FAF7F2",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "share_target": {
+    "action": "/check",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url",
+      "files": [{ "name": "image", "accept": ["image/jpeg", "image/png", "image/webp"] }]
+    }
+  }
+}
