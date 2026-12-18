@@ -87,7 +87,7 @@ function buildVerdict(score, sig, c2) {
   let confidence = Math.round(Math.max(score, 1 - score) * 100);
   if (ok && c2.state === 'trusted' && (c2.ai_generated || c2.ai_edited || c2.camera_capture)) confidence = Math.max(confidence, 95);
   else if (ok && (c2.ai_generated || c2.ai_edited)) confidence = Math.max(confidence, 85);
-  if (broken) confidence = Math.min(confidence, 60);
+  if (broken && verdict !== 'fake') confidence = Math.min(confidence, 60);
   return { verdict, confidence, reasons };
 }
 
