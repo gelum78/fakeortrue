@@ -15,7 +15,7 @@ async function load() {
     const { Reader, Context } = await import('@contentauth/c2pa-node');
     const dir = path.join(__dirname, '_trust');
     const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
-    const ctx = new Context({
+    const mk = (remote) => new Context({
       trust: {
         verifyTrustList: true,
         trustAnchors: read('anchors.pem'),
@@ -25,11 +25,11 @@ async function load() {
       verify: {
         verifyAfterReading: true,
         verifyTrust: true,
-        remoteManifestFetch: false,
+        remoteManifestFetch: remote,
         ocspFetch: false,
       },
     });
-    lib = { Reader, ctx };
+    lib = { Reader, ctx: mk(false), ctxRemote: mk(true) };
   } catch (e) {
     loadError = String((e && e.message) || e).slice(0, 200);
   }
@@ -87,14 +87,29 @@ function summarize(store) {
 
 const MIME = { 'image/jpeg': 'image/jpeg', 'image/png': 'image/png', 'image/webp': 'image/webp' };
 
+// Credentials kept online instead of inside the file: only fetched from known hosts.
+const REMOTE_HOSTS = /^(cai-manifests\.adobe\.com|[a-z0-9-]+\.contentcredentials\.org)$/i;
+
+function withTimeout(p, ms) {
+  return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+}
+
 async function readC2pa(buf, mimeType) {
   const l = await load();
   if (!l) return { available: false, error: loadError };
+  const asset = { buffer: buf, mimeType: MIME[mimeType] || mimeType };
   try {
-    const reader = await Promise.race([
-      l.Reader.fromAsset({ buffer: buf, mimeType: MIME[mimeType] || mimeType }, l.ctx),
-      new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 8000)),
-    ]);
+    let reader;
+    try {
+      reader = await withTimeout(l.Reader.fromAsset(asset, l.ctx), 8000);
+    } catch (e) {
+      const m = /remote manifests? from url (https:\/\/[^\s"']+)/i.exec(String((e && e.message) || e));
+      if (!m) throw e;
+      let host = '';
+      try { host = new URL(m[1]).hostname; } catch (_) { /* bad url */ }
+      if (!REMOTE_HOSTS.test(host)) return { available: true, present: true, state: 'remote', remote_host: host || null };
+      reader = await withTimeout(l.Reader.fromAsset(asset, l.ctxRemote), 10000);
+    }
     if (!reader) return { available: true, present: false };
     return { available: true, ...summarize(reader.json()) };
   } catch (e) {

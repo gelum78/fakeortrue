@@ -39,6 +39,10 @@ function c2paReasons(c2) {
   if (!c2.present) { r.push('No Content Credentials (C2PA) origin data in the file'); return r; }
   const who = c2.signer ? ` signed by ${c2.signer}` : '';
   const tool = c2.tool ? ` (${c2.tool})` : '';
+  if (c2.state === 'remote') {
+    r.push('Content Credentials point to a record stored online on an unknown server, so they were not checked');
+    return r;
+  }
   if (c2.state === 'invalid') {
     r.push('Content Credentials are present but do not check out: the file was changed after it was signed, or the signature is broken');
     return r;
@@ -58,7 +62,7 @@ function buildVerdict(score, sig, c2) {
   else if (score <= 0.2) verdict = 'true';
   else verdict = 'unclear';
 
-  const ok = c2 && c2.present && c2.state !== 'invalid';
+  const ok = c2 && c2.present && (c2.state === 'trusted' || c2.state === 'valid');
   // A signed declaration from the tool itself outweighs the statistical detector.
   if (ok && (c2.ai_generated || c2.ai_edited)) verdict = 'fake';
   else if (ok && c2.state === 'trusted' && c2.camera_capture && score < 0.8) verdict = 'true';
