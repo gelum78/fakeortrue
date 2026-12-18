@@ -95,7 +95,8 @@ async function handler(req, res) {
 
   const user = process.env.SIGHTENGINE_USER;
   const secret = process.env.SIGHTENGINE_SECRET;
-  if (!user || !secret) return res.status(500).json({ error: 'not_configured' });
+  const previewNoKeys = (!user || !secret) && process.env.VERCEL_ENV !== 'production';
+  if ((!user || !secret) && !previewNoKeys) return res.status(500).json({ error: 'not_configured' });
 
   let body = req.body;
   if (typeof body === 'string') {
@@ -112,6 +113,11 @@ async function handler(req, res) {
 
   const signals = metadataSignals(buf);
   const c2paP = readC2pa(buf, kind.type).catch(() => ({ available: false }));
+
+  if (previewNoKeys) { // preview deployments have no detector keys: test the C2PA part alone
+    const c2pa = await c2paP;
+    return res.status(200).json({ preview_c2pa_only: true, c2pa, signals });
+  }
 
   let score;
   try {
