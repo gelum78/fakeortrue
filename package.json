@@ -2,6 +2,6 @@
   "name": "fakeortrue",
   "private": true,
   "dependencies": {
-    "@contentauth/c2pa-node": "0.5.5"
+    "@contentauth/c2pa-node": "^0.12.0"
   }
 }

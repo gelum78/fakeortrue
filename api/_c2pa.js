@@ -6,35 +6,34 @@
 const fs = require('fs');
 const path = require('path');
 
-let native = null;
-let settingsJson = null;
+let lib = null;      // { Reader, ctx }
 let loadError = null;
 
-function load() {
-  if (native || loadError) return native;
+async function load() {
+  if (lib || loadError) return lib;
   try {
-    const pkgDir = path.dirname(require.resolve('@contentauth/c2pa-node/package.json'));
-    native = require(path.join(pkgDir, 'dist', 'index.node'));
+    const { Reader, Context } = await import('@contentauth/c2pa-node');
     const dir = path.join(__dirname, '_trust');
-    settingsJson = JSON.stringify({
+    const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
+    const ctx = new Context({
       trust: {
-        verify_trust_list: true,
-        trust_anchors: fs.readFileSync(path.join(dir, 'anchors.pem'), 'utf8'),
-        allowed_list: fs.readFileSync(path.join(dir, 'allowed.pem'), 'utf8'),
-        trust_config: fs.readFileSync(path.join(dir, 'store.cfg'), 'utf8'),
+        verifyTrustList: true,
+        trustAnchors: read('anchors.pem'),
+        allowedList: read('allowed.pem'),
+        trustConfig: read('store.cfg'),
       },
       verify: {
-        verify_after_reading: true,
-        verify_trust: true,
-        remote_manifest_fetch: false,
-        ocsp_fetch: false,
+        verifyAfterReading: true,
+        verifyTrust: true,
+        remoteManifestFetch: false,
+        ocspFetch: false,
       },
     });
+    lib = { Reader, ctx };
   } catch (e) {
-    loadError = String(e && e.message || e).slice(0, 200);
-    native = null;
+    loadError = String((e && e.message) || e).slice(0, 200);
   }
-  return native;
+  return lib;
 }
 
 const AI_TYPES = /trainedAlgorithmicMedia|algorithmicMedia/i;
@@ -89,20 +88,20 @@ function summarize(store) {
 const MIME = { 'image/jpeg': 'image/jpeg', 'image/png': 'image/png', 'image/webp': 'image/webp' };
 
 async function readC2pa(buf, mimeType) {
-  const n = load();
-  if (!n) return { available: false, error: loadError };
+  const l = await load();
+  if (!l) return { available: false, error: loadError };
   try {
-    const handle = await Promise.race([
-      n.readerFromAsset({ buffer: buf, mimeType: MIME[mimeType] || mimeType }, settingsJson),
+    const reader = await Promise.race([
+      l.Reader.fromAsset({ buffer: buf, mimeType: MIME[mimeType] || mimeType }, l.ctx),
       new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 8000)),
     ]);
-    if (!handle) return { available: true, present: false };
-    const store = JSON.parse(n.readerJson.call(handle));
-    return { available: true, ...summarize(store) };
+    if (!reader) return { available: true, present: false };
+    return { available: true, ...summarize(reader.json()) };
   } catch (e) {
-    const msg = String(e && e.message || e);
-    // No manifest at all is reported by some versions as an error rather than null
-    if (/JumbfNotFound|ManifestNotFound|no.*manifest/i.test(msg)) return { available: true, present: false };
+    const msg = String((e && e.message) || e);
+    // Some versions report "no manifest" as an error rather than null
+    if (/JumbfNotFound|ManifestNotFound|no.*manifest|not.*found/i.test(msg)) return { available: true, present: false };
+    if (/timeout/.test(msg)) return { available: false, error: 'timeout' };
     return { available: true, present: true, state: 'invalid', problems: [msg.slice(0, 120)] };
   }
 }

@@ -47,7 +47,8 @@
     },
     "api/check-image.js": {
       "maxDuration": 30,
-      "includeFiles": "{api/_trust/**,node_modules/@contentauth/c2pa-node/dist/index.node}"
+      "includeFiles": "{api/_trust/**,node_modules/@contentauth/c2pa-node/dist/**}"
     }
-  }
+  },
+  "installCommand": "npm install && node node_modules/@contentauth/c2pa-node/scripts/postinstall.cjs"
 }
