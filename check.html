@@ -64,6 +64,11 @@ ul{margin:0;padding-left:20px;color:var(--muted)}li{margin:6px 0}
 .shares{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
 .shares .btn{margin-top:0;min-height:44px}
 .btn.alt{background:var(--panel);color:var(--text);border:1px solid var(--line)}
+.urlin{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:14px;border:1px solid var(--line);border-radius:12px;background:#FAF7F2;color:var(--text)}
+.post{display:flex;gap:14px;align-items:flex-start}.post img{width:84px;height:112px;object-fit:cover;border-radius:10px;background:#F3EEE6;flex:none}
+.post p{margin:6px 0 0;color:var(--text);white-space:pre-line;max-height:7.5em;overflow:hidden}
+.sec{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:24px 0 -6px}
+.tabs .tab{flex:1}
 footer{padding:40px 0 48px;color:var(--muted);font-size:14px}
 </style>
 </head>
@@ -74,11 +79,13 @@ footer{padding:40px 0 48px;color:var(--muted);font-size:14px}
 </header>
 <main>
 <h1>Check before you share.</h1>
-<p class="lead">Upload a photo or paste a claim. You get a clear answer with the reasons.</p>
+<p class="lead">Check a photo, a video, a link to a post or a news claim. You get a clear answer with the reasons.</p>
 
 <div class="tabs" role="tablist">
 <button class="tab" role="tab" id="tab-photo" aria-selected="true">Photo</button>
-<button class="tab" role="tab" id="tab-news" aria-selected="false">News or claim</button>
+<button class="tab" role="tab" id="tab-video" aria-selected="false">Video</button>
+<button class="tab" role="tab" id="tab-link" aria-selected="false">Link</button>
+<button class="tab" role="tab" id="tab-news" aria-selected="false">News</button>
 </div>
 
 <div class="card" id="panel-photo">
@@ -91,27 +98,39 @@ footer{padding:40px 0 48px;color:var(--muted);font-size:14px}
 <button class="btn" id="go-photo" disabled>Check this photo</button>
 </div>
 
+<div class="card hide" id="panel-video">
+<label class="drop" id="vdrop">
+<strong id="vname">Tap to choose a video, or drop it here</strong>
+<small>MP4, MOV or WebM, up to 1 minute and 50 MB. From TikTok, Instagram or Facebook, save the video first.</small>
+<input type="file" id="vfile" accept="video/mp4,video/quicktime,video/webm">
+</label>
+<button class="btn" id="go-video" disabled>Check this video</button>
+</div>
+
+<div class="card hide" id="panel-link">
+<label for="url" class="hide">Link to a post</label>
+<input type="url" id="url" class="urlin" placeholder="Paste a TikTok, Instagram, Facebook, X or YouTube link" autocomplete="off" autocapitalize="off" spellcheck="false">
+<button class="btn" id="go-link">Check this post</button>
+</div>
+
 <div class="card hide" id="panel-news">
 <label for="claim" class="hide">Claim or news text</label>
 <textarea id="claim" maxlength="1000" placeholder="Paste the claim or headline you want to check"></textarea>
 <button class="btn" id="go-news">Check this claim</button>
-<button class="btn hide" id="go-deep" style="background:var(--panel);color:var(--text);border:1px solid var(--line);margin-left:8px">Analyze in depth (AI)</button>
 </div>
 
 <p class="msg" id="msg" role="status" aria-live="polite"></p>
 
-<div class="card verdict hide" id="result" aria-live="polite">
-<div class="vrow"><span class="pill" id="v-pill"></span><strong id="v-conf"></strong></div>
-<div class="bar" id="v-bar"><span id="v-fill"></span></div>
-<ul id="v-reasons"></ul>
-<div class="src" id="v-src"></div>
-<p class="fine" id="v-fine"></p>
-<div class="shares">
-<button class="btn" id="sh-share" type="button">Share result</button>
-<button class="btn alt" id="sh-dl" type="button">Download image</button>
-<button class="btn alt" id="sh-copy" type="button">Copy link</button>
+<div class="card post hide" id="post">
+<img id="p-img" alt="">
+<div><strong id="p-who"></strong><p id="p-cap"></p></div>
 </div>
-</div>
+<h2 class="sec hide" id="sec1">Cover image</h2>
+<div class="card verdict hide" id="result" aria-live="polite"></div>
+<h2 class="sec hide" id="sec2">What the post says</h2>
+<div class="card verdict hide" id="result2" aria-live="polite"></div>
+<button class="btn alt hide" id="go-capdeep" type="button">Analyze the caption in depth (AI)</button>
+<p class="msg" id="msg2" role="status" aria-live="polite"></p>
 </main>
 <footer>&copy; 2026 MEF AUTOMATION SRL &middot; Fake or True &middot; <a href="/privacy">Privacy</a></footer>
 </div>
@@ -119,32 +138,40 @@ footer{padding:40px 0 48px;color:var(--muted);font-size:14px}
 <script>
 (function(){
   var $=function(id){return document.getElementById(id)};
-  var file=null, MAX=3300000;
-  var msg=$('msg'), result=$('result');
+  var file=null, vfile=null, MAX=3300000, VMAX=50*1024*1024;
+  var msg=$('msg'), msg2=$('msg2');
+  var TABS=['photo','video','link','news'];
+  var busy=false;
 
-  function tab(which){
-    var photo=which==='photo';
-    $('tab-photo').setAttribute('aria-selected',photo);
-    $('tab-news').setAttribute('aria-selected',!photo);
-    $('panel-photo').classList.toggle('hide',!photo);
-    $('panel-news').classList.toggle('hide',photo);
-    result.classList.add('hide'); msg.textContent='';
+  function clearOut(){
+    ['result','result2','post','sec1','sec2','go-capdeep'].forEach(function(id){$(id).classList.add('hide')});
+    msg.textContent='';msg.style.color='';msg2.textContent='';
   }
-  $('tab-photo').onclick=function(){tab('photo')};
-  $('tab-news').onclick=function(){tab('news')};
+  function tab(which){
+    if(busy)return;
+    TABS.forEach(function(t){
+      $('tab-'+t).setAttribute('aria-selected',t===which);
+      $('panel-'+t).classList.toggle('hide',t!==which);
+    });
+    clearOut();
+  }
+  TABS.forEach(function(t){$('tab-'+t).onclick=function(){tab(t)}});
 
+  // ---------- photo ----------
   function setFile(f){
     if(!f)return;
     if(!/^image\/(jpeg|png|webp)$/.test(f.type)){msg.textContent='Please choose a JPG, PNG or WebP photo.';return;}
-    file=f; msg.textContent=''; result.classList.add('hide');
+    file=f; clearOut();
     var p=$('preview'); p.src=URL.createObjectURL(f); p.style.display='block';
     $('go-photo').disabled=false;
   }
   $('file').onchange=function(e){setFile(e.target.files[0])};
-  var drop=$('drop');
-  ['dragover','dragenter'].forEach(function(n){drop.addEventListener(n,function(e){e.preventDefault();drop.classList.add('over')})});
-  ['dragleave','drop'].forEach(function(n){drop.addEventListener(n,function(e){e.preventDefault();drop.classList.remove('over')})});
-  drop.addEventListener('drop',function(e){setFile(e.dataTransfer.files[0])});
+  function dropZone(el,fn){
+    ['dragover','dragenter'].forEach(function(n){el.addEventListener(n,function(e){e.preventDefault();el.classList.add('over')})});
+    ['dragleave','drop'].forEach(function(n){el.addEventListener(n,function(e){e.preventDefault();el.classList.remove('over')})});
+    el.addEventListener('drop',function(e){fn(e.dataTransfer.files[0])});
+  }
+  dropZone($('drop'),setFile);
 
   function toDataUrl(f){
     return new Promise(function(resolve,reject){
@@ -158,50 +185,180 @@ footer{padding:40px 0 48px;color:var(--muted);font-size:14px}
     });
   }
 
-  var last=null;
-  function show(d,kind){
-    last={d:d,kind:kind};
-    var v=d.verdict;
-    var label={fake:'FAKE',true:'TRUE',unclear:'UNCLEAR'}[v];
-    var pill=$('v-pill');pill.className='pill '+v;pill.textContent=label;
-    $('v-conf').textContent=d.confidence?('Confidence '+d.confidence+'%'):'';
-    $('v-bar').className='bar '+v;$('v-fill').style.width=(d.confidence||0)+'%';
-    var ul=$('v-reasons');ul.innerHTML='';
+  // ---------- video ----------
+  function videoType(f){
+    var t=(f.type||'').toLowerCase();
+    if(t==='video/mp4'||t==='video/quicktime'||t==='video/webm')return t;
+    if(/\.(mp4|m4v)$/i.test(f.name))return 'video/mp4';
+    if(/\.mov$/i.test(f.name))return 'video/quicktime';
+    if(/\.webm$/i.test(f.name))return 'video/webm';
+    return null;
+  }
+  function setVideo(f){
+    if(!f)return;
+    clearOut();vfile=null;$('go-video').disabled=true;
+    if(!videoType(f)){msg.textContent='Please choose an MP4, MOV or WebM video.';return;}
+    if(f.size>VMAX){msg.textContent='That video is too large (max 50 MB).';return;}
+    var v=document.createElement('video');v.preload='metadata';
+    v.onloadedmetadata=function(){
+      URL.revokeObjectURL(v.src);
+      if(v.duration&&v.duration>61){msg.textContent='That video is longer than 1 minute. Please trim it or choose a shorter one.';return;}
+      accept();
+    };
+    v.onerror=accept; // some formats (e.g. MOV in Firefox) can't be read here; the server checks the length
+    v.src=URL.createObjectURL(f);
+    function accept(){
+      vfile=f;$('go-video').disabled=false;
+      $('vname').textContent=f.name+' · '+(f.size/1048576).toFixed(1)+' MB';
+    }
+  }
+  $('vfile').onchange=function(e){setVideo(e.target.files[0])};
+  dropZone($('vdrop'),setVideo);
+
+  // ---------- results ----------
+  var FINE={
+    photo:'“True” means no signs of AI generation were found. It does not prove a photo is genuine or unedited.',
+    video:'“True” means no signs of AI video generation were found in the sampled frames. It does not prove the video is genuine, unedited or shown in its real context.',
+    link:'Only what the platform shows publicly was checked: the cover image and the caption. The video itself was not downloaded.',
+    news:'Based on published fact-checks only. No result does not mean a claim is true or false.',
+    deep:'AI analysis of web sources. It can make mistakes. Check the sources below before you decide.'
+  };
+  var ERR={
+    rate_limited:'Too many checks. Please wait a minute.',not_configured:'This check is not available yet.',
+    image_too_large:'That photo is too large.',unsupported_type:'This file type is not supported.',
+    video_too_large:'That video is too large (max 50 MB).',video_too_long:'That video is too long. Please use one under 1 minute.',
+    invalid_url:'That does not look like a link.',unsupported_platform:'Paste a link from TikTok, Instagram, Facebook, X or YouTube.',
+    post_unreadable:'This platform does not share the details of this post. Save the video or photo and check it in the Video or Photo tab.',
+    post_unreachable:'We could not open that post. Check the link and try again.',
+    analysis_error:'The AI analysis is not available right now. Please try again later.'
+  };
+  var shown={}; // container id -> {d,kind}
+
+  function render(el,d,kind){
+    shown[el.id]={d:d,kind:kind};
+    var v=d.verdict,label={fake:'FAKE',true:'TRUE',unclear:'UNCLEAR'}[v];
+    el.innerHTML='<div class="vrow"><span class="pill '+v+'"></span><strong></strong></div><div class="bar '+v+'"><span></span></div><ul></ul><div class="src"></div><p class="fine"></p>'+
+      '<div class="shares"><button class="btn" type="button" data-a="share">Share result</button><button class="btn alt" type="button" data-a="dl">Download image</button><button class="btn alt" type="button" data-a="copy">Copy link</button></div>';
+    el.querySelector('.pill').textContent=label;
+    el.querySelector('strong').textContent=d.confidence?('Confidence '+d.confidence+'%'):'';
+    el.querySelector('.bar span').style.width=(d.confidence||0)+'%';
+    var ul=el.querySelector('ul');
     (d.reasons||[]).forEach(function(t){var li=document.createElement('li');li.textContent=t;ul.appendChild(li)});
-    var src=$('v-src');src.innerHTML='';
+    var src=el.querySelector('.src');
     (d.sources||[]).forEach(function(s){
       if(!/^https?:\/\//.test(s.url))return;
       var a=document.createElement('a');a.href=s.url;a.target='_blank';a.rel='noopener noreferrer';
       a.textContent=(s.publisher?s.publisher+': ':'')+(s.rating||s.title||s.url);src.appendChild(a);
     });
-    $('v-fine').textContent=kind==='photo'
-      ?'“True” means no signs of AI generation were found. It does not prove a photo is genuine or unedited.'
-      :kind==='deep'
-      ?'AI analysis of web sources. It can make mistakes. Check the sources below before you decide.'
-      :'Based on published fact-checks only. No result does not mean a claim is true or false.';
-    result.classList.remove('hide');
-    result.scrollIntoView({behavior:'smooth',block:'nearest'});
+    el.querySelector('.fine').textContent=FINE[kind];
+    el.querySelector('[data-a=share]').onclick=function(){shareCard(el.id)};
+    el.querySelector('[data-a=dl]').onclick=function(){makeCard(el.id).then(download)};
+    el.querySelector('[data-a=copy]').onclick=function(){
+      var t=shareText(el.id)+' '+SITE;
+      if(navigator.clipboard){navigator.clipboard.writeText(t).then(function(){msg.textContent='Copied.';msg.style.color='#1E47C2'});}
+    };
+    el.classList.remove('hide');
   }
 
-  function call(path,payload,btn,kind){
-    btn.disabled=true;msg.style.color='';if(kind!=='deep')msg.textContent='Checking…';result.classList.add('hide');
-    return fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
-      .then(function(r){return r.json().then(function(d){return{ok:r.ok,s:r.status,d:d}})})
-      .then(function(x){
-        if(x.ok){msg.textContent='';show(x.d,kind);}
-        else if(x.s===429){msg.textContent='Too many checks. Please wait a minute.';}
-        else if(x.s===413){msg.textContent='That photo is too large.';}
-        else if(x.s===503){msg.textContent='This check is not available yet.';}
-        else{msg.textContent='Something went wrong. Please try again.';}
-      })
-      .catch(function(){msg.textContent='Something went wrong. Please try again.';})
-      .finally(function(){btn.disabled=(kind==='photo'&&!file);});
+  function api(path,payload,ms){
+    var ctrl=window.AbortController?new AbortController():null;
+    var timer=ctrl?setTimeout(function(){ctrl.abort()},ms||40000):null;
+    return fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:ctrl?ctrl.signal:undefined})
+      .then(function(r){return r.json().catch(function(){return null}).then(function(d){
+        if(!r.ok||!d){var e=new Error((d&&ERR[d.error])||'Something went wrong. Please try again.');e.code=d&&d.error;throw e;}
+        return d;
+      })},function(){throw new Error('No connection, or the check took too long. Please try again.')})
+      .finally(function(){if(timer)clearTimeout(timer)});
   }
 
+  function run(btn,fn){
+    if(busy)return;
+    busy=true;btn.disabled=true;clearOut();
+    Promise.resolve().then(fn).catch(function(e){msg.style.color='';msg.textContent=e&&e.message?e.message:'Something went wrong. Please try again.';})
+      .then(function(){
+        busy=false;
+        btn.disabled=(btn.id==='go-photo'&&!file)||(btn.id==='go-video'&&!vfile);
+        var r=$('result');if(!r.classList.contains('hide'))r.scrollIntoView({behavior:'smooth',block:'nearest'});
+      });
+  }
+
+  $('go-photo').onclick=function(){
+    if(!file)return;
+    run(this,function(){
+      msg.textContent='Checking…';
+      return toDataUrl(file).then(function(u){return api('/api/check-image',{image:u})})
+        .then(function(d){msg.textContent='';render($('result'),d,'photo')});
+    });
+  };
+
+  $('go-video').onclick=function(){
+    if(!vfile)return;
+    var type=videoType(vfile);
+    run(this,function(){
+      msg.textContent='Uploading the video…';
+      return api('/api/video-upload',{contentType:type,size:vfile.size},15000)
+        .then(function(u){
+          return fetch(u.uploadUrl,{method:'PUT',headers:{'Content-Type':type},body:vfile}).then(function(r){
+            if(!r.ok)throw new Error('The upload failed. Please try again.');
+            msg.textContent='Checking the frames for AI generation. This can take up to a minute…';
+            return api('/api/check-video',{pathname:u.pathname},90000);
+          });
+        })
+        .then(function(d){msg.textContent='';render($('result'),d,'video')});
+    });
+  };
+
+  var caption='';
+  function checkCaption(deep){
+    msg2.textContent=deep?'Analyzing the caption with web sources. This can take up to a minute…':'Checking what the post says…';
+    $('go-capdeep').disabled=true;
+    return (deep?api('/api/analyze-claim',{text:caption.slice(0,1000)},75000):api('/api/check-news',{text:caption.slice(0,1000),lang:(navigator.language||'').slice(0,2)},20000))
+      .then(function(d){msg2.textContent='';render($('result2'),d,deep?'deep':'news');$('go-capdeep').classList.toggle('hide',deep);})
+      .catch(function(e){msg2.textContent=e.message;})
+      .then(function(){$('go-capdeep').disabled=false;});
+  }
+  $('go-capdeep').onclick=function(){if(caption&&!busy)checkCaption(true)};
+
+  $('go-link').onclick=function(){
+    var url=$('url').value.trim();
+    if(!/https?:\/\//i.test(url)){msg.textContent='Paste a link from TikTok, Instagram, Facebook, X or YouTube.';return;}
+    run(this,function(){
+      msg.textContent='Reading the post…';
+      return api('/api/check-link',{url:url},30000).then(function(d){
+        msg.textContent='';
+        var p=d.post||{};
+        $('p-who').textContent=(p.platform||'')+(p.author?' · '+p.author:'');
+        $('p-cap').textContent=p.caption||'';
+        var img=$('p-img');if(/^https:\/\//.test(p.thumbnail||'')){img.src=p.thumbnail;img.style.display='';}else{img.removeAttribute('src');img.style.display='none';}
+        $('post').classList.remove('hide');$('sec1').classList.remove('hide');
+        render($('result'),d,'link');
+        caption=(p.caption||'').trim();
+        if(caption.length>=20){$('sec2').classList.remove('hide');$('go-capdeep').classList.remove('hide');return checkCaption(false);}
+      });
+    });
+  };
+
+  $('go-news').onclick=function(){
+    var t=$('claim').value.trim();
+    if(t.length<8){msg.textContent='Please paste a longer claim.';return;}
+    run(this,function(){
+      msg.textContent='Checking…';
+      return api('/api/check-news',{text:t,lang:(navigator.language||'').slice(0,2)},20000).then(function(d){
+        if(d.verdict!=='unclear'){msg.textContent='';render($('result'),d,'news');return;}
+        // No published fact-check: go straight to the AI analysis with web sources.
+        msg.textContent='No fact-check found yet. Searching the web and weighing the evidence. This can take up to a minute…';
+        return api('/api/analyze-claim',{text:t},75000).then(function(x){msg.textContent='';render($('result'),x,'deep');},
+          function(e){render($('result'),d,'news');throw e;});
+      });
+    });
+  };
 
   // ---------- shareable result card (drawn in the browser, nothing is uploaded) ----------
   var SITE='https://fakeortrue.app';
+  var QR=['11111110101010101101101111111','10000010010100001000001000001','10111010110111011101101011101','10111010110001010011001011101','10111010010111010110001011101','10000010100111011011001000001','11111110101010101010101111111','00000000110100001110000000000','01010111101001101000011101101','10011100111110110100111100001','10111010110011110001001010110','00110001010110001011011001110','01111011111001000100101100000','01000001001110111101110101010','11011011000111110010010000011','00011000100100111110101100000','11100110000101010101100100010','01101001000010010100001100011','10011011010010101100110010011','00000001000100010111000101011','10110110010001000000111110101','00000000111000101111100010001','11111110101101100010101011110','10000010101100111010100010111','10111010011000001100111111001','10111010101011100111111010010','10111010010101101011100011001','10000010100111100100101100010','11111110000000101100111010010']; // https://fakeortrue.app/?ref=card
   var COL={fake:'#E4500E',true:'#2558E8',unclear:'#8C8173'};
+  var FOOT={photo:'AI check of a photo. “True” = no signs of AI found.',video:'AI check of a video. “True” = no signs of AI found.',
+    link:'AI check of the post’s cover image.',news:'Check based on published fact-checks.',deep:'AI analysis of web sources.'};
   function rr(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath();}
   function wrap(c,text,x,y,maxW,lh,maxLines){
     var words=String(text).split(/\s+/),line='',n=0;
@@ -224,54 +381,58 @@ footer{padding:40px 0 48px;color:var(--muted);font-size:14px}
     c.strokeStyle='#fff';c.lineWidth=r*0.15;c.lineCap='round';c.lineJoin='round';
     c.beginPath();c.moveTo(cx+r*0.15,cy+r*0.02);c.lineTo(cx+r*0.38,cy+r*0.28);c.lineTo(cx+r*0.78,cy-r*0.2);c.stroke();
   }
-  function makeCard(){
+  function qr(c,x,y,size){
+    var n=QR.length,q=4,m=size/(n+2*q);
+    c.fillStyle='#fff';rr(c,x,y,size,size,14);c.fill();c.strokeStyle='#E7DFD3';c.lineWidth=2;rr(c,x,y,size,size,14);c.stroke();
+    c.fillStyle='#1F1A16';
+    for(var r=0;r<n;r++)for(var k=0;k<n;k++)if(QR[r][k]==='1')c.fillRect(Math.floor(x+(k+q)*m),Math.floor(y+(r+q)*m),Math.ceil(m),Math.ceil(m));
+  }
+  function makeCard(id){
+    var last=shown[id];
     return new Promise(function(resolve){
       var W=1080,H=1350,cv=document.createElement('canvas');cv.width=W;cv.height=H;
       var c=cv.getContext('2d'),d=last.d,v=d.verdict,F='system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif';
       c.fillStyle='#FAF7F2';c.fillRect(0,0,W,H);
-      // header
       lens(c,110,110,46);
       c.textBaseline='alphabetic';c.font='400 44px '+F;c.fillStyle='#E4500E';c.fillText('fake',176,125);
       var fw=c.measureText('fake').width;
       c.font='500 26px ui-monospace,Menlo,monospace';c.fillStyle='#1F1A16';c.fillText('or',176+fw+14,122);
       var ow=c.measureText('or').width;
       c.font='700 44px '+F;c.fillStyle='#2558E8';c.fillText('true',176+fw+14+ow+14,125);
-      // card
       c.save();c.shadowColor='rgba(60,40,20,.12)';c.shadowBlur=40;c.shadowOffsetY=16;
-      c.fillStyle='#fff';rr(c,60,200,960,980,36);c.fill();c.restore();
-      c.strokeStyle='#E7DFD3';c.lineWidth=2;rr(c,60,200,960,980,36);c.stroke();
+      c.fillStyle='#fff';rr(c,60,200,960,900,36);c.fill();c.restore();
+      c.strokeStyle='#E7DFD3';c.lineWidth=2;rr(c,60,200,960,900,36);c.stroke();
       var y=250;
       function finish(){
-        // verdict pill
         var label={fake:'FAKE',true:'TRUE',unclear:'UNCLEAR'}[v];
         c.font='800 96px '+F;var tw=c.measureText(label).width;
         c.fillStyle=COL[v];rr(c,110,y,tw+80,140,70);c.fill();
         c.fillStyle='#fff';c.fillText(label,150,y+102);
-        if(d.confidence){c.fillStyle='#1F1A16';c.font='700 56px '+F;c.textAlign='right';c.fillText(d.confidence+'%',970,y+98);c.textAlign='left';
-          c.fillStyle='#6B6158';c.font='400 26px '+F;c.textAlign='right';c.fillText('confidence',970,y+134);c.textAlign='left';}
+        if(d.confidence){c.fillStyle='#1F1A16';c.font='700 56px '+F;c.textAlign='right';c.fillText(d.confidence+'%',970,y+98);
+          c.fillStyle='#6B6158';c.font='400 26px '+F;c.fillText('confidence',970,y+134);c.textAlign='left';}
         y+=190;
         c.fillStyle='#F3EEE6';rr(c,110,y,860,14,7);c.fill();
         c.fillStyle=COL[v];rr(c,110,y,Math.max(14,860*(d.confidence||0)/100),14,7);c.fill();
         y+=70;
-        c.fillStyle='#1F1A16';c.font='400 36px '+F;
+        c.font='400 36px '+F;
         var rs=(d.reasons||[]).slice(0,3);
         for(var i=0;i<rs.length;i++){
           c.fillStyle=COL[v];c.beginPath();c.arc(124,y-12,7,0,7);c.fill();
           c.fillStyle='#1F1A16';
           y=wrap(c,rs[i],150,y,820,48,3)+14;
-          if(y>1090)break;
+          if(y>1010)break;
         }
-        // footer
-        c.fillStyle='#6B6158';c.font='400 26px '+F;
-        c.fillText(last.kind==='photo'?'AI check of a photo. “True” = no signs of AI found.':'Check based on fact-checks and web sources.',110,1148);
-        c.fillStyle='#1F1A16';c.font='700 40px '+F;c.textAlign='center';
-        c.fillText('Check before you share.',W/2,1250);
-        c.fillStyle='#E4500E';c.font='600 34px '+F;c.fillText('fakeortrue.app',W/2,1304);c.textAlign='left';
+        c.fillStyle='#6B6158';c.font='400 26px '+F;c.fillText(FOOT[last.kind]||'',110,1068);
+        // footer: tagline, link, QR
+        c.fillStyle='#1F1A16';c.font='700 42px '+F;c.fillText('Check before you share.',70,1196);
+        c.fillStyle='#E4500E';c.font='700 38px '+F;c.fillText('fakeortrue.app',70,1250);
+        c.fillStyle='#6B6158';c.font='400 26px '+F;c.fillText('Free checks for photos, videos and news',70,1292);
+        qr(c,W-70-190,1130,190);
         cv.toBlob(function(b){resolve(b)},'image/png');
       }
       if(last.kind==='photo'&&file){
         var img=new Image();img.onload=function(){
-          var bw=860,bh=300,s=Math.max(bw/img.width,bh/img.height),sw=bw/s,sh=bh/s;
+          var bw=860,bh=260,s=Math.max(bw/img.width,bh/img.height),sw=bw/s,sh=bh/s;
           c.save();rr(c,110,y,bw,bh,24);c.clip();
           c.drawImage(img,(img.width-sw)/2,(img.height-sh)/2,sw,sh,110,y,bw,bh);c.restore();
           y+=bh+36;finish();
@@ -279,32 +440,25 @@ footer{padding:40px 0 48px;color:var(--muted);font-size:14px}
       } else finish();
     });
   }
-  function shareText(){
-    var d=last.d,l={fake:'FAKE',true:'TRUE',unclear:'UNCLEAR'}[d.verdict];
+  function shareText(id){
+    var d=shown[id].d,l={fake:'FAKE',true:'TRUE',unclear:'UNCLEAR'}[d.verdict];
     return 'Fake or True says: '+l+(d.confidence?' ('+d.confidence+'%)':'')+'. Check before you share:';
   }
-  $('sh-share').onclick=function(){
-    if(!last)return;
-    makeCard().then(function(blob){
+  function shareCard(id){
+    makeCard(id).then(function(blob){
       var f=new File([blob],'fake-or-true.png',{type:'image/png'});
       if(navigator.canShare&&navigator.canShare({files:[f]})){
-        return navigator.share({files:[f],text:shareText()+' '+SITE}).catch(function(){});
+        return navigator.share({files:[f],text:shareText(id)+' '+SITE}).catch(function(){});
       }
-      if(navigator.share){return navigator.share({text:shareText(),url:SITE}).catch(function(){});}
+      if(navigator.share){return navigator.share({text:shareText(id),url:SITE}).catch(function(){});}
       download(blob);
     });
-  };
+  }
   function download(blob){
     var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='fake-or-true.png';
     document.body.appendChild(a);a.click();a.remove();
   }
-  $('sh-dl').onclick=function(){if(last)makeCard().then(download);};
-  $('sh-copy').onclick=function(){
-    if(!last)return;
-    var t=shareText()+' '+SITE;
-    if(navigator.clipboard){navigator.clipboard.writeText(t).then(function(){msg.textContent='Copied.';msg.style.color='#1E47C2'});}
-  };
-  window.__makeCard=makeCard;
+  window.__makeCard=function(){return makeCard('result')};
 
   // ---------- content shared into the app from another app (Android share sheet) ----------
   if('serviceWorker' in navigator){
@@ -318,31 +472,15 @@ footer{padding:40px 0 48px;color:var(--muted);font-size:14px}
           setFile(new File([b],'shared.'+((b.type||'image/jpeg').split('/')[1]||'jpg'),{type:b.type||'image/jpeg'}));
         }));}
         if(r[1]){done.push(r[1].text().then(function(t){
-          if(!r[0]){tab('news');$('claim').value=t.slice(0,1000);}
+          if(r[0])return;
+          var link=t.match(/https?:\/\/[^\s<>"']+/i);
+          if(link&&/(tiktok|instagram|facebook|fb\.watch|x\.com|twitter|youtube|youtu\.be)/i.test(link[0])){tab('link');$('url').value=link[0];}
+          else{tab('news');$('claim').value=t.slice(0,1000);}
         }));}
         return Promise.all(done).then(function(){return Promise.all([c.delete('/__shared_image'),c.delete('/__shared_text')]);});
       });
     }).then(function(){history.replaceState(null,'','/check');}).catch(function(){});
   }
-
-  $('go-photo').onclick=function(){
-    if(!file)return;
-    var b=this;
-    toDataUrl(file).then(function(u){return call('/api/check-image',{image:u},b,'photo')})
-      .catch(function(){msg.textContent='Could not read that photo.';});
-  };
-  $('go-news').onclick=function(){
-    var t=$('claim').value.trim();
-    if(t.length<8){msg.textContent='Please paste a longer claim.';return;}
-    $('go-deep').classList.remove('hide');
-    call('/api/check-news',{text:t,lang:(navigator.language||'').slice(0,2)},this,'news');
-  };
-  $('go-deep').onclick=function(){
-    var t=$('claim').value.trim();
-    if(t.length<8){msg.textContent='Please paste a longer claim.';return;}
-    msg.textContent='Analyzing with AI and searching the web. This can take up to a minute…';
-    call('/api/analyze-claim',{text:t},this,'deep');
-  };
 })();
 </script>
 </body>
