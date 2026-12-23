@@ -86,7 +86,11 @@ async function handler(req, res) {
       }),
     });
     const data = await r.json().catch(() => null);
-    if (!r.ok || !data) return res.status(502).json({ error: 'analysis_error' });
+    if (!r.ok || !data) {
+      const t = data && data.error ? String(data.error.type || '') : '';
+      console.error('anthropic_error', r.status, t, data && data.error ? String(data.error.message || '').slice(0, 200) : '');
+      return res.status(502).json({ error: 'analysis_error', upstream: r.status, type: t });
+    }
     const out = extract(data.content);
     if (!out) return res.status(502).json({ error: 'analysis_unreadable' });
     return res.status(200).json(out);
