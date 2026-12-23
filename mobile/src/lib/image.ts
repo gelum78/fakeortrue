@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import { File } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import { localUri } from './localFile';
 
 // The API accepts up to ~3.3 MB of image data. Below that we send the original
 // file untouched, so camera data (EXIF) and Content Credentials (C2PA) survive.
@@ -37,7 +38,8 @@ async function shrink(img: PickedImage): Promise<string> {
 }
 
 /** Returns a data URL ready for /api/check-image, and whether the original file was kept. */
-export async function prepareImage(img: PickedImage): Promise<{ dataUrl: string; original: boolean }> {
+export async function prepareImage(picked: PickedImage): Promise<{ dataUrl: string; original: boolean }> {
+  const img = { ...picked, uri: await localUri(picked.uri, 'image') };
   const type = img.mimeType || '';
   const typeOk = OK_TYPES.test(type) || (!type && /\.(jpe?g|png|webp)$/i.test(img.uri));
   if (typeOk && (img.fileSize == null || img.fileSize <= MAX_BYTES)) {

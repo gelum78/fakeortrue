@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import * as LegacyFS from 'expo-file-system/legacy';
 import { ApiError, postJson, runCheck, type CheckResult } from './api';
+import { localUri } from './localFile';
 
 export const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
 export const MAX_VIDEO_MS = 61 * 1000;
@@ -32,7 +33,7 @@ async function upload(uploadUrl: string, v: PickedVideo, type: string) {
     if (!r.ok) throw new ApiError(r.status, 'The upload failed. Please try again.');
     return;
   }
-  const r = await LegacyFS.uploadAsync(uploadUrl, v.uri, {
+  const r = await LegacyFS.uploadAsync(uploadUrl, await localUri(v.uri, v.fileName || 'video.mp4'), {
     httpMethod: 'PUT',
     uploadType: LegacyFS.FileSystemUploadType.BINARY_CONTENT,
     headers: { 'Content-Type': type },

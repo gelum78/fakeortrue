@@ -1,4 +1,4 @@
-import { useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -17,6 +17,7 @@ import { Link } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
+import { useShareIntentContext } from 'expo-share-intent';
 import { AnimatedWordmark } from '../components/AnimatedLogo';
 import { ResultView } from '../components/ResultView';
 import { ApiError, runCheck, type CheckKind, type CheckResult } from '../lib/api';
@@ -61,6 +62,51 @@ export default function CheckScreen() {
   const [caption, setCaption] = useState<Shown | null>(null);
   const [captionMsg, setCaptionMsg] = useState('');
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const [pending, setPending] = useState<CheckKind | null>(null);
+  const { hasShareIntent, shareIntent, resetShareIntent } = useShareIntentContext();
+
+  // Something was shared to Fake or True from another app: fill the right tab and start the check.
+  /* eslint-disable react-hooks/set-state-in-effect -- reacting to an external share event */
+  useEffect(() => {
+    if (!hasShareIntent || busy) return;
+    const f = shareIntent.files?.[0];
+    const text = (shareIntent.text || '').trim();
+    const link = shareIntent.webUrl || (text.match(/https?:\/\/[^\s<>"']+/i) || [])[0] || '';
+    reset();
+    if (f && /^image\//i.test(f.mimeType || '')) {
+      setTab('photo');
+      setImage({ uri: f.path, mimeType: f.mimeType, fileSize: f.size, width: f.width || 0, height: f.height || 0 });
+      setPending('photo');
+    } else if (f && /^video\//i.test(f.mimeType || '')) {
+      const v: PickedVideo = { uri: f.path, mimeType: f.mimeType, fileSize: f.size, duration: f.duration, fileName: f.fileName };
+      setTab('video');
+      setVideo(v);
+      const problem = videoProblem(v);
+      if (problem) setMsg(problem);
+      else setPending('video');
+    } else if (link && /(tiktok\.com|instagram\.com|facebook\.com|fb\.watch|fb\.com|x\.com|twitter\.com|youtube\.com|youtu\.be)/i.test(link)) {
+      setTab('link');
+      setUrl(link);
+      setPending('link');
+    } else if (text.length >= 8) {
+      setTab('news');
+      setClaim(text.slice(0, 1000));
+      setPending('news');
+    } else if (f) {
+      setMsg('This kind of file cannot be checked. Share a photo, a video, a link or a piece of text.');
+    }
+    resetShareIntent();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasShareIntent]);
+
+  useEffect(() => {
+    if (!pending || busy) return;
+    const k = pending;
+    setPending(null);
+    go(k);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pending]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   function reveal(y: number) {
     setTimeout(() => scrollRef.current?.scrollTo({ y: Math.max(0, y - 16), animated: true }), 60);
