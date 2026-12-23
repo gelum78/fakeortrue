@@ -50,7 +50,9 @@
       "includeFiles": "{api/_trust/**,node_modules/@contentauth/c2pa-node/dist/**}"
     },
     "api/check-video.js": {
-      "maxDuration": 60
+      "maxDuration": 60,
+      "memory": 1769,
+      "includeFiles": "node_modules/ffmpeg-static/ffmpeg"
     },
     "api/check-link.js": {
       "maxDuration": 30

@@ -3,9 +3,11 @@
   "private": true,
   "dependencies": {
     "@contentauth/c2pa-node": "^0.12.0",
-    "@vercel/blob": "^3.0.1"
+    "@vercel/blob": "^3.0.1",
+    "ffmpeg-static": "^5.3.0"
   },
   "allowScripts": {
-    "@contentauth/c2pa-node": true
+    "@contentauth/c2pa-node": true,
+    "ffmpeg-static": true
   }
 }

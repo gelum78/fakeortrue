@@ -8,7 +8,7 @@ const crypto = require('crypto');
 const { issueSignedToken, presignUrl } = require('@vercel/blob');
 const { rateLimited, clientIp, readJson } = require('./_util');
 
-const MAX_BYTES = 60 * 1024 * 1024;
+const MAX_BYTES = 50 * 1024 * 1024;
 const TYPES = { 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm' };
 
 async function handler(req, res) {
