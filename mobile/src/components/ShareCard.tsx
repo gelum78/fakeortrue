@@ -3,6 +3,7 @@ import { Image, StyleSheet, Text, View } from 'react-native';
 import type { CheckKind, CheckResult } from '../lib/api';
 import { C, VERDICT_COLOR, VERDICT_LABEL } from '../theme';
 import { Wordmark } from './Logo';
+import { QrCode } from './QrCode';
 
 // Drawn at 360x450 and captured at 1080x1350 (3x), the same format as the web card.
 const FOOT: Record<CheckKind, string> = {
@@ -51,8 +52,16 @@ export function ShareCard({ result, kind, photoUri, cardRef }: Props) {
           {FOOT[kind]}
         </Text>
       </View>
-      <Text style={s.tag}>Check before you share.</Text>
-      <Text style={s.url}>fakeortrue.app</Text>
+      <View style={s.foot}>
+        <View style={{ flex: 1 }}>
+          <Text style={s.tag}>Check before you share.</Text>
+          <Text style={s.url}>fakeortrue.app</Text>
+          <Text style={s.get}>Free checks for photos, videos and news</Text>
+        </View>
+        <View style={s.qr}>
+          <QrCode size={62} />
+        </View>
+      </View>
     </View>
   );
 }
@@ -71,6 +80,9 @@ const s = StyleSheet.create({
   reason: { flexDirection: 'row', marginBottom: 8 },
   dot: { width: 6, height: 6, borderRadius: 3, marginTop: 6, marginRight: 8 },
   reasonText: { flex: 1, color: C.text, fontSize: 12.5, lineHeight: 17 },
-  tag: { color: C.text, fontSize: 15, fontWeight: '700', textAlign: 'center', marginTop: 14 },
-  url: { color: C.fake, fontSize: 13, fontWeight: '600', textAlign: 'center', marginTop: 2 },
+  foot: { flexDirection: 'row', alignItems: 'center', marginTop: 12, gap: 12 },
+  tag: { color: C.text, fontSize: 15, fontWeight: '700' },
+  url: { color: C.fake, fontSize: 14, fontWeight: '700', marginTop: 2 },
+  get: { color: C.muted, fontSize: 10, marginTop: 3 },
+  qr: { borderRadius: 6, overflow: 'hidden', borderWidth: 1, borderColor: C.line },
 });

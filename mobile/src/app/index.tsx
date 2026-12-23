@@ -17,7 +17,7 @@ import { Link } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
-import { Wordmark } from '../components/Logo';
+import { AnimatedWordmark } from '../components/AnimatedLogo';
 import { ResultView } from '../components/ResultView';
 import { ApiError, runCheck, type CheckKind, type CheckResult } from '../lib/api';
 import { prepareImage, type PickedImage } from '../lib/image';
@@ -211,7 +211,7 @@ export default function CheckScreen() {
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView ref={scrollRef} contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled">
           <View style={s.header}>
-            <Wordmark />
+            <AnimatedWordmark fontSize={26} />
             <Link href="/about" asChild>
               <Pressable hitSlop={12} accessibilityLabel="About Fake or True">
                 <Text style={s.info}>About</Text>

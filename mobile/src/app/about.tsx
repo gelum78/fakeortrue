@@ -1,13 +1,13 @@
 import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import Constants from 'expo-constants';
-import { LogoMark } from '../components/Logo';
+import { AnimatedMark } from '../components/AnimatedLogo';
 import { C, SITE } from '../theme';
 
 export default function About() {
   return (
     <ScrollView contentContainerStyle={s.wrap}>
-      <LogoMark size={64} />
+      <AnimatedMark size={72} />
       <Text style={s.h}>How it works</Text>
       <Text style={s.p}>
         Photos are checked by an AI-image detector and for Content Credentials (C2PA), a signed record of where a picture came from.
