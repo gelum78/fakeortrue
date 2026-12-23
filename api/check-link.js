@@ -43,6 +43,22 @@ function meta(html, prop) {
   return c ? decode(c[1]) : '';
 }
 
+
+// TikTok embeds the post's public data (caption, author, cover) as JSON in its page.
+function tiktokItem(html) {
+  const m = html.match(/<script[^>]+id=["']__UNIVERSAL_DATA_FOR_REHYDRATION__["'][^>]*>([\s\S]*?)<\/script>/i);
+  if (!m) return null;
+  try {
+    const data = JSON.parse(m[1]);
+    const scope = data.__DEFAULT_SCOPE__ || {};
+    const detail = scope['webapp.video-detail'] || {};
+    const item = detail.itemInfo && detail.itemInfo.itemStruct;
+    return item && (item.desc || (item.video && item.video.cover)) ? item : null;
+  } catch (e) {
+    return null;
+  }
+}
+
 async function fetchText(url, ms = 8000) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), ms);
@@ -77,6 +93,16 @@ async function readPost(url, platform) {
   // Open Graph tags (Instagram, Facebook, and fallback). Only follow redirects that stay on the platform.
   const r = await fetchText(url);
   if (!r.ok || !platformOf(r.finalHost)) return post;
+  if (platform.id === 'TikTok') {
+    const item = tiktokItem(r.text);
+    if (item) {
+      post.caption = decode(item.desc || '');
+      post.author = item.author && item.author.uniqueId ? '@' + item.author.uniqueId : '';
+      const v = item.video || {};
+      post.thumbnail = typeof (v.originCover || v.cover) === 'string' ? (v.originCover || v.cover) : '';
+      return post;
+    }
+  }
   post.thumbnail = meta(r.text, 'og:image') || meta(r.text, 'twitter:image');
   post.caption = meta(r.text, 'og:description') || meta(r.text, 'description') || meta(r.text, 'og:title');
   post.author = post.author || meta(r.text, 'og:site_name');

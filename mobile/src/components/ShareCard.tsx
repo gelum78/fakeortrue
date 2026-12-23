@@ -5,6 +5,14 @@ import { C, VERDICT_COLOR, VERDICT_LABEL } from '../theme';
 import { Wordmark } from './Logo';
 
 // Drawn at 360x450 and captured at 1080x1350 (3x), the same format as the web card.
+const FOOT: Record<CheckKind, string> = {
+  photo: 'AI check of a photo. “True” = no signs of AI found.',
+  video: 'AI check of a video. “True” = no signs of AI found.',
+  link: 'AI check of the post’s cover image.',
+  news: 'Check based on published fact-checks.',
+  deep: 'AI analysis of web sources.',
+};
+
 export const CARD_W = 360;
 export const CARD_H = 450;
 
@@ -40,7 +48,7 @@ export function ShareCard({ result, kind, photoUri, cardRef }: Props) {
           </View>
         ))}
         <Text style={[s.small, { marginTop: 'auto' }]}>
-          {kind === 'photo' ? 'AI check of a photo. “True” = no signs of AI found.' : 'Check based on fact-checks and web sources.'}
+          {FOOT[kind]}
         </Text>
       </View>
       <Text style={s.tag}>Check before you share.</Text>
