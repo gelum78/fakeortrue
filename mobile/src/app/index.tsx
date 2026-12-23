@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import {
   ActivityIndicator,
   Image,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -31,6 +32,13 @@ export default function CheckScreen() {
   const [msg, setMsg] = useState('');
   const [result, setResult] = useState<{ r: CheckResult; kind: CheckKind } | null>(null);
   const [showDeep, setShowDeep] = useState(false);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const resultY = useRef(0);
+
+  function reveal(y: number) {
+    resultY.current = y;
+    setTimeout(() => scrollRef.current?.scrollTo({ y: Math.max(0, y - 16), animated: true }), 60);
+  }
 
   function switchTab(t: Tab) {
     setTab(t);
@@ -56,6 +64,7 @@ export default function CheckScreen() {
   }
 
   async function go(kind: CheckKind) {
+    Keyboard.dismiss();
     setMsg('');
     setResult(null);
     setBusy(kind);
@@ -90,7 +99,7 @@ export default function CheckScreen() {
   return (
     <SafeAreaView style={s.safe} edges={['top', 'left', 'right']}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled">
+        <ScrollView ref={scrollRef} contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled">
           <View style={s.header}>
             <Wordmark />
             <Link href="/about" asChild>
@@ -181,9 +190,15 @@ export default function CheckScreen() {
             </View>
           )}
 
-          {msg ? <Text style={s.msg}>{msg}</Text> : null}
+          {msg ? (
+            <Text style={s.msg} onLayout={(e) => reveal(e.nativeEvent.layout.y)}>
+              {msg}
+            </Text>
+          ) : null}
           {result ? (
-            <ResultView result={result.r} kind={result.kind} photoUri={result.kind === 'photo' ? image?.uri : null} />
+            <View onLayout={(e) => reveal(e.nativeEvent.layout.y)}>
+              <ResultView result={result.r} kind={result.kind} photoUri={result.kind === 'photo' ? image?.uri : null} />
+            </View>
           ) : null}
         </ScrollView>
       </KeyboardAvoidingView>

@@ -1,0 +1,17 @@
+# Publishes an over-the-air update to installed preview (test) builds
+# whenever the app code changes on main.
+name: Update preview builds
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - mobile/**
+
+jobs:
+  publish_update:
+    type: update
+    params:
+      channel: preview
+      platform: android
