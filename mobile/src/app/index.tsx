@@ -398,7 +398,7 @@ export default function CheckScreen() {
                   </View>
                 </View>
               ) : null}
-              {result.kind === 'link' ? <Text style={s.section}>Cover image</Text> : null}
+              {result.kind === 'link' ? <Text style={s.section}>{result.r.post?.images?.length ? 'Photos' : 'Cover image'}</Text> : null}
               <ResultView
                 result={result.r}
                 kind={result.kind}

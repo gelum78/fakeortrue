@@ -219,7 +219,7 @@ footer{padding:40px 0 48px;color:var(--muted);font-size:14px}
   var FINE={
     photo:'“True” means no signs of AI generation were found. It does not prove a photo is genuine or unedited.',
     video:'“True” means no signs of AI video generation were found in the sampled frames. It does not prove the video is genuine, unedited or shown in its real context.',
-    link:'Only what the platform shows publicly was checked: the cover image and the caption. The video itself was not downloaded.',
+    link:'Only what the platform shows publicly was checked: the cover image or photos, and the caption. Videos are not downloaded.',
     news:'Based on published fact-checks only. No result does not mean a claim is true or false.',
     deep:'AI analysis of web sources. It can make mistakes. Check the sources below before you decide.'
   };
@@ -330,7 +330,7 @@ footer{padding:40px 0 48px;color:var(--muted);font-size:14px}
         $('p-who').textContent=(p.platform||'')+(p.author?' · '+p.author:'');
         $('p-cap').textContent=p.caption||'';
         var img=$('p-img');if(/^https:\/\//.test(p.thumbnail||'')){img.src=p.thumbnail;img.style.display='';}else{img.removeAttribute('src');img.style.display='none';}
-        $('post').classList.remove('hide');$('sec1').classList.remove('hide');
+        $('post').classList.remove('hide');$('sec1').textContent=(p.images&&p.images.length)?'Photos':'Cover image';$('sec1').classList.remove('hide');
         render($('result'),d,'link');
         caption=(p.caption||'').trim();
         if(caption.length>=20){$('sec2').classList.remove('hide');$('go-capdeep').classList.remove('hide');return checkCaption(false);}

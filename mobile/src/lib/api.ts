@@ -2,7 +2,7 @@ import { SITE, type Verdict } from '../theme';
 
 export type Source = { publisher?: string; title?: string; url: string; rating?: string };
 
-export type Post = { platform: string; author: string; caption: string; thumbnail: string; url: string };
+export type Post = { platform: string; author: string; caption: string; thumbnail: string; url: string; images?: string[] };
 
 export type CheckResult = {
   verdict: Verdict;
@@ -88,7 +88,7 @@ export async function runCheck(kind: CheckKind, payload: object): Promise<CheckR
 export const FINE_PRINT: Record<CheckKind, string> = {
   photo: '“True” means no signs of AI generation were found. It does not prove a photo is genuine or unedited.',
   video: '“True” means no signs of AI video generation were found in the sampled frames. It does not prove the video is genuine, unedited or shown in its real context.',
-  link: 'Only what the platform shows publicly was checked: the cover image and the caption. The video itself was not downloaded.',
+  link: 'Only what the platform shows publicly was checked: the cover image or photos, and the caption. Videos are not downloaded.',
   news: 'Based on published fact-checks only. No result does not mean a claim is true or false.',
   deep: 'AI analysis of web sources. It can make mistakes. Check the sources below before you decide.',
 };
