@@ -91,15 +91,27 @@ async function readPost(url, platform) {
     } catch (e) { /* fall through to Open Graph */ }
   }
   // Open Graph tags (Instagram, Facebook, and fallback). Only follow redirects that stay on the platform.
-  const r = await fetchText(url);
+  let r = await fetchText(url);
   if (!r.ok || !platformOf(r.finalHost)) return post;
   if (platform.id === 'TikTok') {
-    const item = tiktokItem(r.text);
+    let item = tiktokItem(r.text);
+    // Photo (carousel) posts load their data in the browser; the same post under /video/<id> includes it.
+    const photo = !item && r.finalUrl.match(/^(https:\/\/www\.tiktok\.com\/@[^/]+)\/photo\/(\d+)/);
+    if (photo) {
+      r = await fetchText(`${photo[1]}/video/${photo[2]}`);
+      if (r.ok) item = tiktokItem(r.text);
+    }
     if (item) {
       post.caption = decode(item.desc || '');
       post.author = item.author && item.author.uniqueId ? '@' + item.author.uniqueId : '';
       const v = item.video || {};
       post.thumbnail = typeof (v.originCover || v.cover) === 'string' ? (v.originCover || v.cover) : '';
+      const imgs = (item.imagePost && item.imagePost.images) || [];
+      post.images = imgs
+        .map((im) => im && im.imageURL && im.imageURL.urlList && im.imageURL.urlList[0])
+        .filter((u) => typeof u === 'string' && /^https:\/\//.test(u))
+        .slice(0, 3);
+      if (post.images.length) post.thumbnail = post.images[0];
       return post;
     }
   }
@@ -151,19 +163,28 @@ async function handler(req, res) {
   let confidence = 0;
 
   let score = null;
-  const hasImage = /^https:\/\//i.test(post.thumbnail);
-  if (hasImage) {
+  const photos = Array.isArray(post.images) && post.images.length ? post.images : null;
+  const hasImage = photos ? true : /^https:\/\//i.test(post.thumbnail);
+  let checked = 0;
+  if (photos) {
+    const scores = await Promise.all(photos.map((u) => checkImageUrl(u, user, secret).catch(() => null)));
+    const ok = scores.filter((x) => x !== null);
+    checked = ok.length;
+    if (ok.length) score = Math.max(...ok);
+  } else if (hasImage) {
     try { score = await checkImageUrl(post.thumbnail, user, secret); } catch (e) { score = null; }
   }
+  const what = photos ? (checked > 1 ? `the ${checked} photos of this post` : 'the photo of this post') : 'the cover image';
+  const What = what.charAt(0).toUpperCase() + what.slice(1);
   if (score !== null) {
     const pct = Math.round(score * 100);
-    if (score >= 0.8) { verdict = 'fake'; reasons.push(`The cover image shows strong signs of AI generation (${pct}% likelihood)`); }
-    else if (score <= 0.2) { verdict = 'true'; reasons.push(`No signs of AI generation in the cover image (${pct}% likelihood)`); }
-    else reasons.push(`Mixed signals in the cover image (${pct}% likelihood of AI generation)`);
+    if (score >= 0.8) { verdict = 'fake'; reasons.push(`${What} ${photos && checked > 1 ? 'show' : 'shows'} strong signs of AI generation (${pct}% likelihood${photos && checked > 1 ? ', highest score' : ''})`); }
+    else if (score <= 0.2) { verdict = 'true'; reasons.push(`No signs of AI generation in ${what} (${pct}% likelihood)`); }
+    else reasons.push(`Mixed signals in ${what} (${pct}% likelihood of AI generation)`);
     confidence = Math.min(85, Math.round(Math.max(score, 1 - score) * 100));
-    reasons.push('Only the cover image was checked, not the whole video. To check the video, save it and pick it in the Video tab');
+    if (!photos) reasons.push('Only the cover image was checked, not the whole video. To check the video, save it and pick it in the Video tab');
   } else if (hasImage) {
-    reasons.push('The cover image could not be checked right now');
+    reasons.push(`${What} could not be checked right now`);
   } else {
     reasons.push(`${platform.id} did not share an image of this post that we could check`);
   }
