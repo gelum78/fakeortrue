@@ -22,7 +22,7 @@ Rules:
 - "fake" only if reputable sources clearly refute it or it is a known hoax.
 - Otherwise "unclear". If evidence is thin, old, or contested, say "unclear". Never guess.
 - Do not give opinions on politics. Report what the evidence says.
-- Write reasons in the same language as the claim. Keep each reason under 25 words. Give 2 to 4 reasons.
+- Write the reasons in the language the CLAIM is written in (an English claim gets English reasons), even when your sources are in another language. Keep each reason under 25 words. Give 2 to 4 reasons.
 - Cite only URLs that you actually found in search results.
 Reply with ONLY this JSON, no other text:
 {"verdict":"fake|unclear|true","confidence":0-100,"reasons":["..."],"sources":[{"title":"...","url":"https://..."}]}`;
@@ -81,7 +81,7 @@ async function handler(req, res) {
         model: MODEL,
         max_tokens: 1500,
         system: SYSTEM,
-        messages: [{ role: 'user', content: 'CLAIM TO CHECK:\n' + text.slice(0, 1500) }],
+        messages: [{ role: 'user', content: 'CLAIM TO CHECK (answer in the language of this claim):\n' + text.slice(0, 1500) }],
         tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 3 }],
       }),
     });
