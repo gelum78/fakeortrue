@@ -324,7 +324,7 @@ export default function CheckScreen() {
               )}
               <View style={s.row}>
                 <Btn label="Gallery" onPress={() => pickVideo(false)} disabled={!!busy} />
-                {Platform.OS !== 'web' ? <Btn label="Record" onPress={() => pickVideo(true)} disabled={!!busy} /> : null}
+                {Platform.OS === 'android' ? <Btn label="Record" onPress={() => pickVideo(true)} disabled={!!busy} /> : null}
               </View>
               <Primary
                 label="Check video"

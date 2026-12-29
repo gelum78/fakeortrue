@@ -9,7 +9,7 @@
     "userInterfaceStyle": "light",
     "backgroundColor": "#FAF7F2",
     "ios": {
-      "supportsTablet": true,
+      "supportsTablet": false,
       "bundleIdentifier": "app.fakeortrue",
       "config": {
         "usesNonExemptEncryption": false
@@ -39,7 +39,7 @@
         "expo-image-picker",
         {
           "photosPermission": "Fake or True needs your photos so you can choose one to check.",
-          "cameraPermission": "Fake or True uses the camera so you can photograph an image to check.",
+          "cameraPermission": "Fake or True uses the camera so you can take a photo to check.",
           "microphonePermission": false
         }
       ],
@@ -66,7 +66,8 @@
             "text/*",
             "image/*",
             "video/*"
-          ]
+          ],
+          "iosShareExtensionName": "Check with Fake or True"
         }
       ]
     ],
